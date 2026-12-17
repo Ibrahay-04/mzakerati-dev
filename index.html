@@ -2907,7 +2907,6 @@
           for(ii = 0; ii < st.sessions.length; ii++){ var u1 = STORAGE.recStamp(st.sessions[ii]); if(u1 > newest) newest = u1; }
           for(ii = 0; ii < st.breaks.length; ii++){ var u2 = STORAGE.recStamp(st.breaks[ii]); if(u2 > newest) newest = u2; }
           if(!rollupState || rollupStoredV < ROLLUP_V || (rollupState.updatedAt || 0) < newest){
-            try{ window.__rollupRebuilds = (window.__rollupRebuilds || 0) + 1; window.__rollupRebuildWhy = { missing: !rollupState, storedV: rollupStoredV, wantV: ROLLUP_V, updatedAt: (rollupState && rollupState.updatedAt) || 0, newest: newest }; console.log('[rollup] boot rebuild', JSON.stringify(window.__rollupRebuildWhy)); }catch(e){}
             rollupState = rollupRebuild(st);
             writeAllRollup();
           }
