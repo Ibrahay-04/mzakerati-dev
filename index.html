@@ -2107,11 +2107,11 @@
      change. The stored object is still { v, subjects, sessions, breaks,
      active }, byte-compatible with v10.
      ========================================================================== */
-  var KEY = 'study.v1';
+  var KEY = 'dev.study.v1';
   var STATE_KEY = 'main';        // the IndexedDB record key the app writes
-  var MIRROR_KEY = 'study.boot.v2';
-  var MIGRATED_KEY = 'study.migrated.v2';
-  var DB_NAME = 'mzakerati_db';
+  var MIRROR_KEY = 'dev.study.boot.v2';
+  var MIGRATED_KEY = 'dev.study.migrated.v2';
+  var DB_NAME = 'mzakerati_dev_db';
   var DB_VERSION = 3;   // U-08: v2 stores records one by one. U-20 adds the error log.
   var PERSIST_MS = 140;         // one write per burst of taps, never per tap
   var SNAP_KEEP = 6;            // rolling pre-mutation snapshots
@@ -2144,7 +2144,7 @@
   var mutatedBeforeHydrate = false;
   var deferredPersist = false;  // a write parked until hydration lands
   var storageOK = (function(){
-    try{ localStorage.setItem('study.probe', '1'); localStorage.removeItem('study.probe'); return true; }
+    try{ localStorage.setItem('dev.study.probe', '1'); localStorage.removeItem('dev.study.probe'); return true; }
     catch(e){ return false; }
   })();
 
@@ -3199,7 +3199,7 @@
      render path any more.
      ========================================================================== */
   var BC = null, SID = 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  try{ if(window.BroadcastChannel) BC = new BroadcastChannel('mzakerati_sync'); }catch(e){ BC = null; }
+  try{ if(window.BroadcastChannel) BC = new BroadcastChannel('mzakerati_dev_sync'); }catch(e){ BC = null; }
   var remoteTimer = null;
 
   function storeEmit(){
@@ -4193,7 +4193,7 @@
      persisted flag and the export history. They are one record now, written
      through one function, carried in the backup, and mirrored for the three
      values the first paint needs before IndexedDB answers. */
-  var SET_STORE = 'meta', SET_KEY = 'settings', SET_MIRROR = 'study.settings.v1';
+  var SET_STORE = 'meta', SET_KEY = 'settings', SET_MIRROR = 'dev.study.settings.v1';
   var settingsRec = null;
   function settingsDefaults(){
     return { v: 1, dayGoal: 0, weekGoal: 0, mute: 0, snooze: 0, lastExport: 0, dirtyCount: 0, bannerDismiss: 0, persisted: 0 };
@@ -4211,14 +4211,14 @@
     // The old keys are still the source until the record exists, and they are
     // left in place for one version so a downgrade still reads them.
     try{
-      var g = parseInt(localStorage.getItem('study.dayGoal'), 10); if(isFinite(g) && g > 0) out.dayGoal = g;   // ls-ok: the migration source
-      var w = parseInt(localStorage.getItem('study.weekGoal'), 10); if(isFinite(w) && w > 0) out.weekGoal = w;   // ls-ok: the migration source
-      if(localStorage.getItem('study.mute') === '1') out.mute = 1;   // ls-ok: the migration source
-      var sn = parseInt(localStorage.getItem('study.snooze'), 10); if(isFinite(sn) && sn > 0) out.snooze = sn;   // ls-ok: the migration source
-      var le = parseInt(localStorage.getItem('study.lastExport'), 10); if(isFinite(le) && le > 0) out.lastExport = le;   // ls-ok: the migration source
-      var dc = parseInt(localStorage.getItem('study.dirtyCount'), 10); if(isFinite(dc) && dc > 0) out.dirtyCount = dc;   // ls-ok: the migration source
-      if(localStorage.getItem('study.bannerDismiss') === '1') out.bannerDismiss = 1;   // ls-ok: the migration source
-      if(localStorage.getItem('study.persisted') === '1') out.persisted = 1;   // ls-ok: the migration source
+      var g = parseInt(localStorage.getItem('dev.study.dayGoal'), 10); if(isFinite(g) && g > 0) out.dayGoal = g;   // ls-ok: the migration source
+      var w = parseInt(localStorage.getItem('dev.study.weekGoal'), 10); if(isFinite(w) && w > 0) out.weekGoal = w;   // ls-ok: the migration source
+      if(localStorage.getItem('dev.study.mute') === '1') out.mute = 1;   // ls-ok: the migration source
+      var sn = parseInt(localStorage.getItem('dev.study.snooze'), 10); if(isFinite(sn) && sn > 0) out.snooze = sn;   // ls-ok: the migration source
+      var le = parseInt(localStorage.getItem('dev.study.lastExport'), 10); if(isFinite(le) && le > 0) out.lastExport = le;   // ls-ok: the migration source
+      var dc = parseInt(localStorage.getItem('dev.study.dirtyCount'), 10); if(isFinite(dc) && dc > 0) out.dirtyCount = dc;   // ls-ok: the migration source
+      if(localStorage.getItem('dev.study.bannerDismiss') === '1') out.bannerDismiss = 1;   // ls-ok: the migration source
+      if(localStorage.getItem('dev.study.persisted') === '1') out.persisted = 1;   // ls-ok: the migration source
     }catch(e){}
     settingsRec = out;
     return out;
@@ -4264,7 +4264,7 @@
   function prefClear(){ prefCache.dayGoal = null; prefCache.weekGoal = null; prefCache.mute = null; }
   if(window.addEventListener){
     window.addEventListener('storage', function(e){
-      if(!e || e.key === null || e.key === 'study.dayGoal' || e.key === 'study.weekGoal' || e.key === 'study.mute') prefClear();
+      if(!e || e.key === null || e.key === 'dev.study.dayGoal' || e.key === 'dev.study.weekGoal' || e.key === 'dev.study.mute') prefClear();
     });
   }
   function dayGoal(){
@@ -8070,7 +8070,7 @@
         try{ after = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){}
         var ids = after && after.sessions ? after.sessions.map(function(x){ return x.id; }).sort().join(',') : '';
         add('fallback-merges', ids === 'a,b,c',
-          'study.v1 after a fallback write: ' + (ids || 'nothing') + ' (seeded a,b + wrote c) — v17 left only c');
+          'dev.study.v1 after a fallback write: ' + (ids || 'nothing') + ' (seeded a,b + wrote c) — v17 left only c');
       });
     });
 
@@ -10196,7 +10196,7 @@
     var before = null, lsBefore = lsDump(), restoreDb = null;
     return realCounts().then(function(c){
       before = c;
-      return STORAGE.swapDb('mzakerati_diag');
+      return STORAGE.swapDb('mzakerati_dev_diag');
     }).then(function(restore){
       restoreDb = restore;
       if(!restoreDb) return { pass: 0, fail: 1, results: [{ name: 'diagnostics-need-scratch-db', ok: false, detail: 'could not open a scratch database, so nothing was run' }] };

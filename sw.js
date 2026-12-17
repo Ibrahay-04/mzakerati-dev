@@ -22,7 +22,7 @@
    - install does not call skipWaiting(): a fresh worker parks in the waiting
      state so the page can offer the update bar and swap only on a tap;
    - activate drops every older cache by name. */
-var CACHE = 'mzakerati-v24.6.3';
+var CACHE = 'mzakerati-dev-v24.6.3';
 var ASSETS = [
   './',
   './index.html',
@@ -100,7 +100,7 @@ self.addEventListener('activate', function(e){
   e.waitUntil(
     Promise.all([
       caches.keys().then(function(keys){
-        return Promise.all(keys.map(function(k){ return k === CACHE ? null : caches.delete(k); }));
+        return Promise.all(keys.map(function(k){ return (k === CACHE || k.indexOf('mzakerati-dev-') !== 0) ? null : caches.delete(k); }));
       }),
       preload
     ]).then(function(){ return self.clients.claim(); })
