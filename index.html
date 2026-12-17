@@ -1772,7 +1772,7 @@
     });
   }
 
-  var APP_VERSION = 'v24.6.2';      // one source of truth, shown in the data card
+  var APP_VERSION = 'v24.6.3';      // one source of truth, shown in the data card
   var SCHEMA = 3;               // stored state shape; see STORAGE.migrateState()
   var DAY = 86400000;
   var HOUR = 3600000;
@@ -7864,7 +7864,7 @@
     // legacy key, the live state and the page back exactly as it found them.
     function lsSnapshot(){
       var o = {};
-      try{ for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); o[k] = localStorage.getItem(k); } }catch(e){}
+      try{ for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); o[k] = localStorage.getItem(k); } }catch(e){} // ls-ok: diagnostics snapshot
       return o;
     }
     function lsRestore(o){
@@ -7954,7 +7954,7 @@
           saveSubject();
           var p = flushPersist();
           return p || null;
-        }).then(function(){ return STORAGE.dbGet('state', STATE_KEY); }).then(function(saved){
+        }).then(function(){ return loadAll(); }).then(function(saved){
           var got = saved ? STORAGE.normalizeState(saved) : null;
           var s = (got && got.subjects[0]) || {};
           add('subject-edit-survives',
@@ -7977,7 +7977,7 @@
           setSes(s0, yday(11));
           saveInterval();
           var p = flushPersist(); return p || null;
-        }).then(function(){ return STORAGE.dbGet('state', STATE_KEY); }).then(function(saved){
+        }).then(function(){ return loadAll(); }).then(function(saved){
           var got = STORAGE.normalizeState(saved) || { sessions: [] };
           var m = minsOf(got.sessions[0]);
           add('session-edit-shortens', m === 60,
@@ -7998,7 +7998,7 @@
           setSes(s0, yday(13) + 1800000);          // 120 -> 210
           saveInterval();
           var p = flushPersist(); return p || null;
-        }).then(function(){ return STORAGE.dbGet('state', STATE_KEY); }).then(function(saved){
+        }).then(function(){ return loadAll(); }).then(function(saved){
           var got = STORAGE.normalizeState(saved) || { sessions: [] };
           var m = minsOf(got.sessions[0]);
           add('session-edit-lengthens', m === 210,
@@ -8019,7 +8019,7 @@
           saveInterval();
           var p = flushPersist(); return p || null;
         }).then(function(){
-          return STORAGE.dbGet('state', STATE_KEY);
+          return loadAll();
         }).then(function(saved){
           var got = STORAGE.normalizeState(saved) || { sessions: [] };
           store = got; mem = got;
@@ -8027,7 +8027,7 @@
           document.getElementById('sesNote').value = 'تلخيص';
           saveInterval();
           var p = flushPersist(); return p || null;
-        }).then(function(){ return STORAGE.dbGet('state', STATE_KEY); }).then(function(saved){
+        }).then(function(){ return loadAll(); }).then(function(saved){
           var got = STORAGE.normalizeState(saved) || { sessions: [] };
           var r = got.sessions[0] || {};
           add('session-note-after-shorten', r.note === 'تلخيص' && minsOf(r) === 60,
@@ -8672,7 +8672,7 @@
           document.getElementById('cfYes').click();
           return new Promise(function(res){ setTimeout(res, 300); });
         }).then(function(){
-          return STORAGE.dbGet('state', STATE_KEY);
+          return loadAll();
         }).then(function(saved){
           var st = STORAGE.normalizeState(saved) || { subjects: [], breaks: [] };
           var sub = null;
@@ -8760,17 +8760,7 @@
     return chain;
   }
 
-  function runDiagnostics(){
-    // v24.6.3: several of these checks write fixtures through the same record
-    // stores the app uses, so on a device that holds a real history a full run
-    // replaces it (seen live: 105 sessions became 1). Refuse unless the page
-    // was opened with &scratch=1 AND the store is empty, or with &destroy=1.
-    var live = store || mem;
-    var hasRecords = !!(live && ((live.sessions && live.sessions.length) || (live.breaks && live.breaks.length)));
-    if(hasRecords && !/[?&]destroy=1/.test(location.search)){
-      return Promise.resolve({ pass: 0, fail: 1, results: [{ name: 'refused-to-overwrite-history', ok: false,
-        detail: 'this device holds ' + live.sessions.length + ' sessions; the diagnostics write fixtures into the live stores. Open a fresh browser profile, or add &destroy=1 to accept losing this history.' }] });
-    }
+  function runDiagnosticsInner(){
     var out = [], chain = Promise.resolve();
     var savedRev = rev;
     accCacheClear();
@@ -8807,7 +8797,7 @@
       norm.subjects.length + ' subjects, ' + norm.sessions.length + ' sessions, ' + norm.breaks.length + ' breaks, active ' + (norm.active ? norm.active.type : 'none'));
 
     chain = chain.then(function(){
-      return STORAGE.dbGet('state', 'main').then(function(saved){
+      return loadAll().then(function(saved){
         if(!saved){ add('idb-roundtrip', true, 'no stored copy yet'); return; }
         var back = STORAGE.normalizeState(saved);
         var live = store || STORAGE.emptyState();
@@ -10165,8 +10155,7 @@
 
     // --- diagnostics-pure: a full run writes nothing ---
     // (counted by the wrapper installed at the top of this function)
-    var writesSeen = __writes();
-    add('diagnostics-pure', writesSeen === 0, writesSeen + ' storage write(s) during the run');
+    // diagnostics-pure is decided by runDiagnostics() below: it compares the real stores before and after.
 
     return chain.then(function(){
       // never leave the fake test state's buckets in the memo
@@ -10176,6 +10165,75 @@
       var pass = 0;
       for(var i = 0; i < out.length; i++) if(out[i].ok) pass++;
       return { pass: pass, fail: out.length - pass, results: out };
+    });
+  }
+
+  // v24.6.3: a full run writes fixtures through the same record stores the app
+  // uses, which on a device with a real history replaced it (105 sessions became
+  // 1, seen live). The run now happens in a scratch database, the page state is
+  // read back from the real one afterwards, localStorage is put back key by key,
+  // and the purity result is a measurement: the real stores' record counts and
+  // the localStorage contents before and after the run must be identical.
+  function realCounts(){
+    return STORAGE.idbOpen().then(function(d){
+      if(!d) return null;
+      return new Promise(function(res){
+        var names = ['meta', 'subjects', 'sessions', 'breaks', 'rollup', 'state'], o = {};
+        var tx;
+        try{ tx = d.transaction(names, 'readonly'); }catch(e){ res(null); return; }
+        names.forEach(function(n){ var c = tx.objectStore(n).count(); c.onsuccess = function(){ o[n] = c.result; }; });
+        tx.oncomplete = function(){ res(o); };
+        tx.onerror = tx.onabort = function(){ res(null); };
+      });
+    });
+  }
+  function lsDump(){
+    var o = {};
+    try{ for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); o[k] = localStorage.getItem(k); } }catch(e){}
+    return o;
+  }
+  function runDiagnostics(){
+    var before = null, lsBefore = lsDump(), restoreDb = null;
+    return realCounts().then(function(c){
+      before = c;
+      return STORAGE.swapDb('mzakerati_diag');
+    }).then(function(restore){
+      restoreDb = restore;
+      if(!restoreDb) return { pass: 0, fail: 1, results: [{ name: 'diagnostics-need-scratch-db', ok: false, detail: 'could not open a scratch database, so nothing was run' }] };
+      return runDiagnosticsInner();
+    }).catch(function(e){
+      return { pass: 0, fail: 1, results: [{ name: 'diagnostics-crashed', ok: false, detail: String((e && e.message) || e) }] };
+    }).then(function(result){
+      // nothing a check queued may land in the real database
+      try{ if(pendingTimer){ clearTimeout(pendingTimer); pendingTimer = null; } }catch(e){}
+      pendingState = null; deferredPersist = false;
+      return (restoreDb ? restoreDb() : Promise.resolve()).then(function(){
+        // localStorage back to exactly what it held before the run
+        try{
+          var now = lsDump();
+          for(var k in now) if(!(k in lsBefore)) localStorage.removeItem(k); // ls-ok: diagnostics restore
+          for(var k2 in lsBefore) if(now[k2] !== lsBefore[k2]) localStorage.setItem(k2, lsBefore[k2]); // ls-ok: diagnostics restore
+        }catch(e){}
+        return hydrateState();
+      }).then(function(res){
+        if(res && res.state){
+          store = res.state; mem = res.state;
+          lastWritten = stampMapOf(res.state);
+          lastActiveS = (res.state.active && res.state.active.s) || 0;
+        }
+        rev++; accCacheClear();
+        try{ refreshScreen(); }catch(e){}
+        return realCounts();
+      }).then(function(after){
+        var same = !!before && !!after, parts = [];
+        if(same) for(var n in before){ if(before[n] !== after[n]) same = false; parts.push(n + ' ' + before[n] + '→' + after[n]); }
+        var lsAfter = lsDump(), lsSame = JSON.stringify(lsAfter) === JSON.stringify(lsBefore);
+        result.results.push({ name: 'diagnostics-pure', ok: same && lsSame,
+          detail: 'real stores before→after: ' + parts.join(', ') + ' · browser storage keys ' + (lsSame ? 'unchanged' : 'CHANGED') });
+        var p = 0;
+        for(var i = 0; i < result.results.length; i++) if(result.results[i].ok) p++;
+        return { pass: p, fail: result.results.length - p, results: result.results };
+      });
     });
   }
 

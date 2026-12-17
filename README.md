@@ -151,7 +151,10 @@ golden answers the corpus is compared against.
 the three numbers are written in one commit so they can never disagree. The data card prints
 `APP_VERSION` only; it does not print a cache name it cannot verify.
 
-Latest release **v24.6.2**.
+Latest release **v24.6.3**.
+
+### v24.6.3: The assistant sheet opens, and the diagnostics leave the data alone
+- Cache `mzakerati-v24.6.3`: opening the assistant threw "deps is not defined" and the sheet did not open; it opens again. The `?debug=1` diagnostics ran inside the real database and replaced a stored history with test data; they now run in a scratch database and the page's own data and localStorage are put back and compared before and after.
 
 ### v24.6.2: The longest streak and the study-day count show again
 - Cache `mzakerati-v24.6.2`: a start that read the history back from the saved daily totals reported the longest streak as 0 and the study-day count as 0 while the current streak was right. The day set is now built from the same totals.

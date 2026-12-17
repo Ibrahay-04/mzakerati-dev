@@ -333,8 +333,39 @@
     function isBlank(st){
       return !st || (!st.subjects.length && !st.sessions.length && !st.breaks.length && !st.active);
     }
+    // v24.6.3: the diagnostics write fixtures through the same record stores the
+    // app uses. They now run against a scratch database instead: swapDb opens
+    // `name` (fresh) as the one every dbGet/dbPut/dbAll talks to and hands back
+    // a function that closes it, deletes it and puts the real database back.
+    function swapDb(name){
+      var saved = { db: S.db, dbState: S.dbState, dbPromise: S.dbPromise, name: deps.DB_NAME };
+      return new Promise(function(res){
+        var del;
+        try{ del = window.indexedDB.deleteDatabase(name); }catch(e){ res(null); return; }
+        var go = function(){
+          deps.DB_NAME = name;
+          S.db = null; S.dbPromise = null; S.dbState = 'idle';
+          idbOpen().then(function(d){
+            if(!d){ deps.DB_NAME = saved.name; S.db = saved.db; S.dbState = saved.dbState; S.dbPromise = saved.dbPromise; res(null); return; }
+            res(function restore(){
+              return new Promise(function(done){
+                try{ if(S.db) S.db.close(); }catch(e){}
+                deps.DB_NAME = saved.name;
+                S.db = saved.db; S.dbState = saved.dbState; S.dbPromise = saved.dbPromise;
+                var r2;
+                try{ r2 = window.indexedDB.deleteDatabase(name); }catch(e){ done(); return; }
+                r2.onsuccess = r2.onerror = r2.onblocked = function(){ done(); };
+              });
+            });
+          });
+        };
+        del.onsuccess = del.onerror = go;
+        del.onblocked = go;
+      });
+    }
     return {
       state: S,
+      swapDb: swapDb,
       idbOpen: idbOpen, dbGet: dbGet, dbPut: dbPut, dbDelete: dbDelete, dbAll: dbAll,
       normalize: normalize, normalizeState: normalizeState, migrateState: migrateState,
       emptyState: emptyState, cleanColor: cleanColor, numOrNull: numOrNull,
