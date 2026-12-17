@@ -2352,8 +2352,8 @@
               var day = { studyMs: row.studyMs || 0, brkMs: row.brkMs || 0, byHour: row.byHour || zeros24(), bySubj: row.bySubj || {}, sessions: row.sessions || 0, breaks: row.breaks || 0, longest: row.longest || 0, longestFull: row.longestFull || 0 };
               rollupState.days[row.k] = day;
             }
-            rollupFirst = '9999-12-31';
-            for(var fk in rollupState.days) if(fk < rollupFirst) rollupFirst = fk;
+            rollupFirst = '9999-12-31'; rollupLast = '0000-00-00';
+            for(var fk in rollupState.days){ if(fk < rollupFirst) rollupFirst = fk; if(fk > rollupLast) rollupLast = fk; }
           };
           sq.onsuccess = function(){ out.subjects = sq.result || []; };
           se.onsuccess = function(){ out.sessions = se.result || []; };
@@ -2554,6 +2554,7 @@
      equality checks in tests/ are what keep it honest. ---- */
   var rollupState = null;
   var rollupFirst = '9999-12-31';   // the earliest day the rollup holds
+  var rollupLast = '0000-00-00';    // the latest day it holds: a window is "all time" only if it reaches this day
 
   function zeros24(){ var a = []; for(var i = 0; i < 24; i++) a.push(0); return a; }
   function emptyRollup(){ return { v: 1, updatedAt: 0, days: {} }; }
@@ -2580,6 +2581,7 @@
       var k = keys[i];
       var d = ru.days[k] || (ru.days[k] = emptyDay());
       if(k < rollupFirst) rollupFirst = k;
+      if(k > rollupLast) rollupLast = k;
       var dayStart = parseDay(k), dayEnd = addDays(dayStart, 1);
       // The day's share of the record, computed by the same interval arithmetic
       // a window query uses, so the rollup cannot disagree with the scan.
@@ -2629,7 +2631,7 @@
   }
   function rollupRebuild(st){
     var ru = emptyRollup();
-    rollupFirst = '9999-12-31';
+    rollupFirst = '9999-12-31'; rollupLast = '0000-00-00';
     if(!st) return ru;
     var i;
     for(i = 0; i < st.sessions.length; i++) rollupApply(ru, st.sessions[i], 1, 'study');
@@ -3449,7 +3451,7 @@
     // The all-time window is answered by the running total, which is O(1). A
     // whole-day window that is not the whole history is summed from the day
     // buckets. Both are the numbers a scan would give, by construction.
-    if(live && !wantItems && rollupState && allTimeAgg && isMidnight(from) && dayKey(from) <= rollupFirst && (isMidnight(to) || to === (now || Date.now()) + 1)){
+    if(live && !wantItems && rollupState && allTimeAgg && isMidnight(from) && dayKey(from) <= rollupFirst && dayKey(to - 1) >= rollupLast && (isMidnight(to) || to === (now || Date.now()) + 1)){
       return kind === 'study' ? allTimeAgg.study : allTimeAgg.breaks;
     }
     if(live && !wantItems && rollupState && isMidnight(from) && (isMidnight(to) || to === (now || Date.now()) + 1)){
@@ -7862,8 +7864,8 @@
   function adoptForDiagnostics(st){
     try{
       rollupState = rollupRebuild(st);
-      rollupFirst = '9999-12-31';
-      for(var fk in rollupState.days) if(fk < rollupFirst) rollupFirst = fk;
+      rollupFirst = '9999-12-31'; rollupLast = '0000-00-00';
+      for(var fk in rollupState.days){ if(fk < rollupFirst) rollupFirst = fk; if(fk > rollupLast) rollupLast = fk; }
     }catch(e){}
     allTimeRebuild(st);
   }
