@@ -9440,18 +9440,26 @@
 
     // --- history-guard: one entry per sheet, and it comes back ---
     chain = chain.then(function(){
-      var before = history.length;
       var sh = document.getElementById('shGoal');
+      // Checks earlier in this run open a sheet and close it with
+      // closeSheet(true) — the way a popstate close does — so the sheet's entry
+      // is still the current one and openSheet() below would correctly push
+      // nothing. Clear this entry's state first, so the check measures the push
+      // instead of what those checks left behind.
+      try{ history.replaceState({}, ''); }catch(e){}
+      var before = history.length;
       openSheet(sh);
       var opened = history.length;
+      var pushed = !!(history.state && history.state.mzk === 'shGoal');
       closeSheet();
       return new Promise(function(res){
         setTimeout(function(){
           // history.length does not shrink when the browser goes back (the
           // forward entry stays), so the proof is that the sheet's entry is no
-          // longer the current one.
-          add('history-guard', opened === before + 1 && !topIsOurs(),
-            'history ' + before + ' -> ' + opened + ', sheet entry left ' + !topIsOurs());
+          // longer the current one. Chrome caps the length at 50 entries, so at
+          // the cap the state is the only proof that the entry was pushed.
+          add('history-guard', pushed && (opened === before + 1 || before >= 50) && !topIsOurs(),
+            'history ' + before + ' -> ' + opened + ', sheet entry current ' + pushed + ', left ' + !topIsOurs());
           res();
         }, 160);
       });
