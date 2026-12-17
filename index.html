@@ -7855,6 +7855,18 @@
      has been read, because the storage checks deliberately write: to a scratch
      record key, never to the student's own record.
      ========================================================================== */
+  // The diagnostics swap the live store for fixtures. Everything the app derives
+  // from the store (the running totals and the day buckets) must follow it, or
+  // a fixture is answered from the real history. runDiagnostics() re-reads the
+  // real database afterwards, which puts all of it back.
+  function adoptForDiagnostics(st){
+    try{
+      rollupState = rollupRebuild(st);
+      rollupFirst = '9999-12-31';
+      for(var fk in rollupState.days) if(fk < rollupFirst) rollupFirst = fk;
+    }catch(e){}
+    allTimeRebuild(st);
+  }
   function runV18Checks(add){
     var chain = Promise.resolve();
     function step(fn){
@@ -7895,7 +7907,7 @@
         function(e){ return back().then(function(){ throw e; }); });
     }
     function seed(st){
-      store = st; mem = st; rev++; accCacheClear(); allTimeRebuild(st);
+      store = st; mem = st; rev++; accCacheClear(); adoptForDiagnostics(st);
       // v24.6.3: the app reads per-record stores now, so a fixture is written
       // the same way (into the scratch database the run is inside), not as the
       // old single record that nothing reads any more.
@@ -9130,7 +9142,7 @@
       if(!fx.active) fx.active = lastAction.act;
       var back = fx.active && fx.active.s === now - 90000;
       lastAction = null;
-      store = bak; rev = bakRev + 1; accCacheClear(); allTimeRebuild(bak);
+      store = bak; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(bak);
       add('discard-undo', !!act && gone && back, 'discarded ' + (act ? 'yes' : 'no') + ', cleared ' + gone + ', restored with the same start ' + back);
     })();
 
@@ -9184,7 +9196,7 @@
         var t0 = base + j * 1800000;
         fx.sessions.push({ id: 'gs' + j, sid: 'g' + (j % 6), s: t0, e: t0 + 1200000 });
       }
-      store = fx; rev = bakRev + 1; accCacheClear(); allTimeRebuild(fx);
+      store = fx; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(fx);
       var idx = accAll(fx, 'study', Date.now());
       renderSubjects();
       var ok = true, seen = 0, detail = '';
@@ -9196,7 +9208,7 @@
         var want = fmtDur(idx.bySubj['g' + q] || 0);
         if(!sub || sub.textContent.indexOf(want) < 0){ ok = false; detail += 'g' + q + ' shows ' + (sub ? sub.textContent : 'nothing') + ' want ' + want + '; '; }
       }
-      store = bak; rev = bakRev + 1; accCacheClear(); allTimeRebuild(bak);
+      store = bak; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(bak);
       refreshScreen();
       add('subjects-totals', ok && seen === 6, seen + ' rows compared against accAll' + (detail ? ' — ' + detail : ''));
     })();
@@ -9208,13 +9220,13 @@
       var fx = { v: SCHEMA, subjects: [{ id: 't', name: 'أ', color: '#D2AE62', archived: false }], breaks: [], active: null,
         sessions: [{ id: 't1', sid: 't', s: now - 7200000, e: now - 3600000 }] };
       fx.active = { type: 'study', sid: 't', s: now - 600000 };
-      store = fx; rev = bakRev + 1; accCacheClear(); allTimeRebuild(fx);
+      store = fx; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(fx);
       var before = accWithLiveCalls, out = null;
       for(var i = 0; i < 60; i++) out = liveTotals(fx.active, now);
       var calls = accWithLiveCalls - before;
       var t0 = midnight(now);
       var brute = accumulate(withLive(fx.sessions, fx.active, now), t0, t0 + DAY);
-      store = bak; rev = bakRev + 1; accCacheClear(); allTimeRebuild(bak);
+      store = bak; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(bak);
       add('tick-allocations', calls === 0 && Math.abs(out.studyDay - brute.ms) < 1500,
         calls + ' accumulator copies over 60 ticks, ' + Math.round(out.studyDay / 1000) + 's vs brute ' + Math.round(brute.ms / 1000) + 's');
     })();
@@ -9241,13 +9253,13 @@
         var t0 = base - Math.floor(i / 8) * DAY + (8 + (i % 8)) * HOUR;
         fx.sessions.push({ id: 'w' + i, sid: 'w', s: t0, e: t0 + 900000, note: i % 7 === 0 ? 'تلخيص' : '' });
       }
-      store = fx; rev = bakRev + 1; accCacheClear(); allTimeRebuild(fx);
+      store = fx; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(fx);
       screen = 'sessions';
       var t0b = performance.now();
       renderSessions();
       var ms = Math.round(performance.now() - t0b);
       var rows = app.querySelectorAll('.sesRow').length;
-      store = bak; rev = bakRev + 1; accCacheClear(); allTimeRebuild(bak);
+      store = bak; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(bak);
       screen = bakScreen;
       refreshScreen();
       add('sessions-window', ms < 250 && rows <= 400, '5,000 records rendered in ' + ms + 'ms with ' + rows + ' rows in the DOM');
@@ -9387,7 +9399,7 @@
         sessions: [], breaks: [], active: null };
       var at = Date.now(), store0 = store, rev0 = rev, sig0 = paintedSig;
       var noArc = false, hasArc = false, offset = 0;
-      store = fx; mem = fx; rev++; accCacheClear(); allTimeRebuild(fx);
+      store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx);
       var real = Date.now; Date.now = function(){ return at; };
       try{
         screen = 'home'; paintedSig = '';
@@ -9401,7 +9413,7 @@
         hasArc = !!arc;
         offset = arc ? parseFloat(arc.getAttribute('stroke-dashoffset')) : -1;
       }finally{
-        Date.now = real; store = store0; rev = rev0 + 1; accCacheClear(); allTimeRebuild(store0); paintedSig = sig0;
+        Date.now = real; store = store0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); paintedSig = sig0;
         try{ render(); }catch(e){}
       }
       add('live-ring-honest', noArc && hasArc && offset > 0,
@@ -9529,13 +9541,13 @@
         sessions: [{ id: 'r1', sid: 's1', s: base + 8 * HOUR, e: base + 10 * HOUR, upd: 1 }],
         breaks: [{ id: 'k1', sid: 's1', s: base + 10 * HOUR, e: base + 10 * HOUR + 10 * 60000, upd: 1 }], active: null };
       var head = '';
-      store = fx; mem = fx; rev++; accCacheClear(); allTimeRebuild(fx);
+      store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx);
       try{
         screen = 'sessions'; renderSessions();
         var el = document.querySelector('.dayHead');
         head = el ? el.textContent : '';
       }finally{
-        store = store0; rev = rev0 + 1; accCacheClear(); allTimeRebuild(store0); screen = 'home';
+        store = store0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); screen = 'home';
         try{ render(); }catch(e){}
       }
       var ok = t.indexOf('2س مذاكرة') > -1 && t.indexOf('10د راحة') > -1 && t2.indexOf('راحة') < 0 &&
@@ -9569,7 +9581,7 @@
         return best;
       }
       var capP = '', capA = '';
-      store = fx; mem = fx; rev++; accCacheClear(); allTimeRebuild(fx);
+      store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx);
       try{
         screen = 'stats'; statsKind = 'day'; periodOffset = 0; heatScope = 'period'; paintedSig = '';
         renderStats();
@@ -9579,7 +9591,7 @@
         capA = longestPeak();
       }finally{
         heatScope = scope0; statsKind = kind0; periodOffset = off0;
-        store = store0; rev = rev0 + 1; accCacheClear(); allTimeRebuild(store0); screen = 'home';
+        store = store0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); screen = 'home';
         try{ render(); }catch(e){}
       }
       // the period caption says "في الفترة دي" and counts the period's days;
@@ -9597,13 +9609,13 @@
       var fx = { v: SCHEMA, subjects: [{ id: 's1', name: 'رياضيات', color: '#D2AE62', goal: null, weeklyGoal: null, archived: false, upd: 1 }],
         sessions: [{ id: 'r1', sid: 's1', s: midnight(Date.now()) + 9 * HOUR, e: midnight(Date.now()) + 10 * HOUR, upd: 1 }],
         breaks: [], active: null };
-      store = fx; mem = fx; rev++; accCacheClear(); allTimeRebuild(fx);
+      store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx);
       try{
         screen = 'stats'; renderStats();
         var el = document.querySelector('.sNote');
         note = el ? el.textContent : '';
       }finally{
-        store = store0; rev = rev0 + 1; accCacheClear(); allTimeRebuild(store0); screen = 'home';
+        store = store0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); screen = 'home';
         try{ render(); }catch(e){}
       }
       add('streak-threshold-note', note.indexOf(minCount(STREAK_MIN / 60000)) > -1 && note.indexOf('السلسلة') > -1,
@@ -9957,7 +9969,7 @@
           centres.push(r ? Math.round((r.left + r.right) / 2 * 10) / 10 : null);
         });
       } finally {
-        store = bak; rev = bakRev + 1; accCacheClear(); allTimeRebuild(bak); screen = bakScreen; refreshScreen();
+        store = bak; rev = bakRev + 1; accCacheClear(); adoptForDiagnostics(bak); screen = bakScreen; refreshScreen();
       }
       var spread = Math.max.apply(null, centres) - Math.min.apply(null, centres);
       add('clock-centre', centres.every(function(c){ return c !== null; }) && spread <= 1,
