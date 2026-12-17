@@ -7897,7 +7897,7 @@
       hydrated = true;
       function back(){
         STATE_KEY = key0; store = store0; mem = mem0; hydrated = hyd0;
-        activeClearedAt = clr0; lastActiveS = last0; rev++; accCacheClear();
+        activeClearedAt = clr0; lastActiveS = last0; rev++; accCacheClear(); adoptForDiagnostics(store0);
         lsRestore(ls0);
         try{ if(typeof refreshScreen === 'function') refreshScreen(); }catch(e){}
         return STORAGE.dbDelete('state', 'diag-v18').catch(function(){ return false; });
@@ -7933,7 +7933,7 @@
     function renderAt(st, at){
       var store0 = store, mem0 = mem, rev0 = rev, screen0 = screen, sig0 = paintedSig;
       var dom = { hero: '', week: '' };
-      store = st; mem = st; rev++; accCacheClear();
+      store = st; mem = st; rev++; accCacheClear(); adoptForDiagnostics(st);
       var real = Date.now;
       Date.now = function(){ return at; };
       try{
@@ -7945,7 +7945,7 @@
         dom.week = w ? w.textContent : '';
       }finally{
         Date.now = real;
-        store = store0; mem = mem0; rev = rev0 + 1; screen = screen0; accCacheClear();
+        store = store0; mem = mem0; rev = rev0 + 1; screen = screen0; accCacheClear(); adoptForDiagnostics(store0);
         paintedSig = sig0;
         try{ render(); }catch(e){}
       }
@@ -8208,7 +8208,7 @@
       ];
       var store0 = store, mem0 = mem, rev0 = rev, tab0 = goalTab, sig0 = paintedSig;
       var out = [], bad = 0;
-      store = fx; mem = fx; rev++; accCacheClear();
+      store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx);
       var real = Date.now; Date.now = function(){ return at; };
       try{
         screen = 'home'; goalTab = 'day'; paintedSig = '';
@@ -8229,7 +8229,7 @@
         }
       }finally{
         Date.now = real;
-        store = store0; mem = mem0; rev = rev0 + 1; goalTab = tab0; accCacheClear(); paintedSig = sig0;
+        store = store0; mem = mem0; rev = rev0 + 1; goalTab = tab0; accCacheClear(); adoptForDiagnostics(store0); paintedSig = sig0;
         try{ render(); }catch(e){}
       }
       add('subject-goal-bar', bad === 0, out.join(' | '));
@@ -8245,7 +8245,7 @@
         return seed(fx).then(function(){
           var at = base + 9 * HOUR;                    // 30 of 60 minutes done
           var store0 = store, mem0 = mem, rev0 = rev, sig0 = paintedSig;
-          store = fx; mem = fx; rev++; accCacheClear();
+          store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx);
           var real = Date.now; Date.now = function(){ return at; };
           var w1 = -1, w2 = -1, b1 = '', b2 = '';
           function measure(){
@@ -8269,7 +8269,7 @@
             var m2 = measure(); w2 = m2[0]; b2 = m2[1];
           }finally{
             Date.now = real;
-            store = store0; mem = mem0; rev = rev0 + 1; accCacheClear(); paintedSig = sig0;
+            store = store0; mem = mem0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); paintedSig = sig0;
             try{ render(); }catch(e){}
           }
           add('goal-bar-after-stop', w1 === 50 && w2 === 50 && b1 === b2,
@@ -8333,7 +8333,7 @@
             screen = 'home'; render();
             if(document.getElementById('bannerBk') || document.getElementById('btnBkNow') || document.getElementById('btnBkLater')) found.push(counts[k]);
           }
-        }finally{ store = store0; rev = rev0 + 1; accCacheClear(); paintedSig = sig0; }
+        }finally{ store = store0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); paintedSig = sig0; }
         try{ for(var i = 0; i < 12; i++) bumpDirty(); }catch(e){}
         var now = Date.now(), fx = botFx('F1', now);
         var r = botAnswer('ايه حالة نسختي الاحتياطية؟', fx, now, {});
@@ -8557,7 +8557,7 @@
         fx.subjects = [{ id: 's1', name: 'رياضيات', color: '#D2AE62', goal: null, weeklyGoal: null, archived: false, upd: 1 }];
         fx.active = { type: 'study', sid: 's1', s: Date.now() - 60000 };
         var store0 = store, rev0 = rev, sig0 = paintedSig;
-        store = fx; mem = fx; rev++; accCacheClear(); paintedSig = '';
+        store = fx; mem = fx; rev++; accCacheClear(); adoptForDiagnostics(fx); paintedSig = '';
         try{
           screen = 'home'; render();
           for(var i = 0; i < sels.length; i++){
@@ -8571,7 +8571,7 @@
             out.push(sels[i] + ' ' + (live.length ? live.join('/') : 'none'));
           }
         }finally{
-          store = store0; rev = rev0 + 1; accCacheClear(); paintedSig = sig0;
+          store = store0; rev = rev0 + 1; accCacheClear(); adoptForDiagnostics(store0); paintedSig = sig0;
           try{ render(); }catch(e){}
         }
         add('reduced-motion', bad === 0, 'emulated reduce: ' + out.join(', '));
